@@ -23,7 +23,7 @@ spec('Arrangement panel supports unequal phrases, local transport and keyboard i
   ],[['Opening',0,0],['Bridge',20,35]],'1:1',[],['Study',19,true,['Line A','Line B'],['X','Y']],1,[7,5]]
   const panel=new Panel(()=>null,()=>({sourceLine:()=> 'authored expression'}),{}, {}, {authorize(){}})
   panel.reader.ready=true
-  panel.reader.selection={controls:true}
+  panel.reader.selection={controls:true,capabilityEpoch:'1'}
   panel.reader.generation='1:1'
   panel.reader.checkFresh=()=>{}
   workspace.appendChild(panel.element)
@@ -85,7 +85,7 @@ spec('Arrangement panel supports unequal phrases, local transport and keyboard i
     // callbacks, including a final coordinate delivered only at pointerup.
     const reader=panel.reader
     reader.ready=true
-    reader.selection={controls:true}
+    reader.selection={controls:true,capabilityEpoch:'1'}
     reader.generation='1:1'
     const dragAttempts=[]
     let occupied=true
@@ -143,7 +143,7 @@ spec('Arrangement panel supports unequal phrases, local transport and keyboard i
     pad.onpointerup(pointer(20,30))
     reader.send=values=>{
       dragAttempts.push(values)
-      reader.selection={controls:true}
+      reader.selection={controls:true,capabilityEpoch:'1'}
       reader.busy=false
       return false
     }
@@ -192,7 +192,7 @@ spec('Async XY verification cancels superseded coordinates and discrete reset wi
   workspace.appendChild(panel.element)
   const reader=panel.reader
   reader.ready=true
-  reader.selection={controls:true}
+  reader.selection={controls:true,capabilityEpoch:'1'}
   reader.generation='1:1'
   const score={version:1,title:'Synthetic',length:13,lanes:[{id:'d1',label:'Lane',spans:[
     {start:0,end:13,band:'Whole',phrase:'Base',kind:'unknown'}
@@ -266,7 +266,7 @@ spec('Command feedback follows its score and connection while preserving uncerta
   const receive=()=>panel.receive(frame,score,{local:1,min:0,max:12})
   try {
     reader.ready=true
-    reader.selection={controls:true}
+    reader.selection={controls:true,capabilityEpoch:'1'}
     reader.generation='1:1'
     receive()
     const first={selection:reader.selection,generation:reader.generation}
@@ -279,7 +279,7 @@ spec('Command feedback follows its score and connection while preserving uncerta
     assert(panel.commandStatus.hidden,'late terminal status from old generation stays hidden')
     const second={selection:reader.selection,generation:reader.generation}
     reader.onCommand('observed','Requested state observed in live data.',second)
-    reader.selection={controls:true}
+    reader.selection={controls:true,capabilityEpoch:'1'}
     receive()
     assert(panel.commandStatus.hidden,'completed status clears on a new binding')
     const third={selection:reader.selection,generation:reader.generation}
@@ -289,7 +289,7 @@ spec('Command feedback follows its score and connection while preserving uncerta
     assert(panel.commandStatus.textContent.includes('Previous arrangement'))
     assert(panel.commandStatus.textContent.includes('not confirmed'))
     reader.ready=true
-    reader.selection={controls:true}
+    reader.selection={controls:true,capabilityEpoch:'1'}
     receive()
     assert(panel.commandStatus.textContent.includes('Previous arrangement'))
     const current={selection:reader.selection,generation:reader.generation}
@@ -297,5 +297,64 @@ spec('Command feedback follows its score and connection while preserving uncerta
     assert.equal(panel.commandStatus.textContent,'Requested state observed in live data.')
     reader.withdraw()
     assert(panel.commandStatus.hidden,'completed status clears on withdrawal')
+  } finally { panel.dispose(); panel.element.remove() }
+})
+
+spec('Link capability changes revoke all controls and queued XY without hiding the score',async workspace=>{
+  const panel=new Panel(()=>null,()=>null)
+  workspace.appendChild(panel.element)
+  const reader=panel.reader
+  const binding=reader.selection={controls:true,capabilityEpoch:'1'}
+  reader.ready=true
+  reader.running=true
+  const score={version:1,title:'Synthetic',length:13,lanes:[{id:'d1',label:'Lane',spans:[
+    {start:0,end:13,band:'Whole',phrase:'Base',kind:'unknown'}
+  ]}],cues:[]}
+  const frame=['session',Date.now(),1,[20,35],false,[[1,[],[0],[0],[0,0,false],'score']],
+    [['Base',0,0]],'1:1',[],['Synthetic',13,true,['Lane'],['X','Y']],1,null]
+  const receive=gen=>{
+    reader.generation=frame[7]=gen
+    panel.receive(frame,score,{local:1,min:0,max:12})
+  }
+  const disabled=expected=>{
+    for(const control of [panel.pad,panel.anchorSelect,panel.resetButton,panel.seek,panel.detailSeek,panel.arrangement.seekButton])
+      assert.equal(control.disabled,expected,control.textContent)
+  }
+  const sent=[]
+  let occupied=true
+  reader.send=values=>{sent.push(values);reader.busy=occupied;return !occupied}
+  panel.setConnectionStatus('Connected · GHCi 42')
+  try {
+    receive('1:1')
+    disabled(false)
+    panel.pad.getBoundingClientRect=()=>({left:0,bottom:127,width:127,height:127})
+    panel.pad.setPointerCapture=()=>{}
+    panel.pad.onpointerdown({button:0,pointerId:1,clientX:10,clientY:20})
+    panel.pad.onpointermove({pointerId:1,clientX:20,clientY:30})
+    await delay(0)
+    assert(panel.pendingDrag)
+    binding.controls=false
+    binding.capabilityEpoch='2'
+    receive('1:1')
+    disabled(true)
+    assert(!panel.pendingDrag)
+    assert(panel.status.textContent.includes('Controls unavailable'))
+    assert(!panel.details.hidden)
+    receive('2:1')
+    disabled(true)
+    binding.controls=true
+    binding.capabilityEpoch='3'
+    receive('2:1')
+    disabled(true)
+    occupied=false
+    receive('3:1')
+    disabled(false)
+    assert(!panel.status.textContent.includes('Controls unavailable'))
+    const count=sent.length
+    await delay(150)
+    assert.equal(sent.length,count)
+    panel.resetButton.click()
+    assert.deepEqual(sent.at(-1),[])
+    assert.equal(reader.selection,binding)
   } finally { panel.dispose(); panel.element.remove() }
 })

@@ -130,3 +130,24 @@ test('manual Connect after process loss waits for prior lease release',async t=>
   finishRelease()
   await a.pending
 })
+
+test('renewal reports changed controls on the same connection',async t=>{
+  const child={},reports=[]
+  let attachCount=0,controls=true
+  const ops={current:()=>({child}),attach:async()=>({child,pid:1,token:++attachCount,controls}),
+    renew:async b=>{b.controls=controls},release:()=>{},waitReleased:async()=>{}}
+  const a=new Association(message=>reports.push(message),ops)
+  t.after(()=>a.dispose())
+  await a.connect()
+  await delay(0)
+  const binding=a.binding
+  controls=false
+  for(let i=0;i<30 && !reports.at(-1)?.includes('Controls unavailable');i++) await delay(20)
+  assert(reports.at(-1).includes('Controls unavailable'))
+  assert.equal(a.binding,binding)
+  controls=true
+  for(let i=0;i<30 && reports.at(-1)?.includes('Controls unavailable');i++) await delay(20)
+  assert.equal(reports.at(-1),'Connected · GHCi 1')
+  assert.equal(a.binding,binding)
+  assert.equal(attachCount,1)
+})

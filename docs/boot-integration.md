@@ -9,7 +9,7 @@ Supported loaded Tidal and tidal-core unit pairs are:
 - `tdl-1.10.1-77a62669` and `tdl-cr-1.10.1-51f917de`
 - `tdl-1.10.3-8cd927fe` and `tdl-cr-1.10.2-ae81ecd8`
 
-The publisher reports the actual defining unit IDs at registration. Unsupported or mixed units prevent attachment. Link-enabled sessions can be inspected with controls unavailable. Unknown capability prevents a grant.
+The publisher reports the actual defining unit IDs at registration. Unsupported or mixed units prevent attachment. Link-enabled sessions or unknown Link readback can be inspected with controls unavailable. A live lease updates capability automatically; confirmed Link off restores controls only with a fresh matching arrangement frame.
 
 The publisher reserves a private per-user directory and an exclusive PID entry, with a fresh boot nonce. Groove uses the exact verified process identifier and a fresh challenge. One client at a time holds a renewable lease. Disconnect and expiry withdraw that lease and its samples. Explicit publisher stop removes its own registration. If a stale PID entry remains after process failure, start a fresh interpreter or clean up that exact entry only after proving its owner is dead.
 

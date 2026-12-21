@@ -104,18 +104,18 @@ function leasedFixture(t) {
   const root=path.join(entry,boot)
   fs.mkdirSync(root,{mode:0o700})
   const put=(name,data)=>fs.writeFileSync(path.join(root,name),data,{mode:0o600})
-  const bootReport=boot+' tdl-1.10.3-8cd927fe tdl-cr-1.10.2-ae81ecd8 controls'
+  const bootReport=boot+' tdl-1.10.3-8cd927fe tdl-cr-1.10.2-ae81ecd8 link-v1'
   const marker=path.join(entry,'boot')
   fs.writeFileSync(marker,bootReport,{mode:0o600})
   const selection={parent,entry,root,stats:[parent,entry,root].map(p=>fs.lstatSync(p)),
     marker:fs.lstatSync(marker),bootReport,boot,challenge,token,pid:42,counter:0,ackedCounter:0,
-    ackAt:performance.now(),availability:'controls',controls:true}
-  put('selection',[boot,challenge,token,'0','controls'].join(' '))
+    ackAt:performance.now(),capabilityEpoch:'1',controls:true}
+  put('selection',[boot,challenge,token,'0','controls','1'].join(' '))
   const renew=()=>{
     selection.counter++
     selection.ackedCounter=selection.counter
     selection.ackAt=performance.now()
-    put('selection',[boot,challenge,token,selection.counter,selection.availability].join(' '))
+    put('selection',[boot,challenge,token,selection.counter,selection.controls?'controls':'observe',selection.capabilityEpoch].join(' '))
   }
   const ops={...launch,authorize:launch.verifyLease,verifyIdentity:async s=>launch.verifyLease(s)}
   const slot=path.join(root,'arrangement-command')
@@ -237,7 +237,7 @@ test('verification delayed across withdrawal and observe-only capability rejects
   reader.suspend()
   f.ops.verifyIdentity=async s=>launch.verifyLease(s)
   f.selection.controls=false
-  f.selection.availability='observe'
+  f.selection.capabilityEpoch='2'
   f.renew()
   f.put('arrangement.json',JSON.stringify(fixture(Date.now())))
   reader.resume()
@@ -339,4 +339,154 @@ test('published example represents loop as origin and width in every lane',()=>{
   const [origin,width]=example.loop
   assert(origin>=0 && width>0 && origin+width<=example.length)
   assert(example.lanes.every(lane=>lane.windows.some(([start,end])=>start===origin && end===origin+width)))
+})
+
+test('dynamic grants fence stale frames and delayed verification without replacing the lease',async t=>{
+  const f=leasedFixture(t)
+  let frame=fixture(Date.now()-20)
+  const publish=gen=>{
+    frame[7]=gen
+    frame[1]++
+    f.put('arrangement.json',JSON.stringify(frame))
+  }
+  const grant=(mode,epoch,counter=f.selection.ackedCounter)=>f.put('selection',
+    [f.selection.boot,f.selection.challenge,token,counter,mode,epoch].join(' '))
+  const reader=f.makeReader(null)
+  publish('1:1')
+  reader.resume()
+  assert(reader.controlsAvailable)
+  let release
+  f.ops.verifyIdentity=()=>new Promise(resolve=>{release=resolve})
+  const delayed=reader.send([45,90])
+  grant('observe','2')
+  reader.refresh()
+  assert(reader.ready)
+  assert(!reader.controlsAvailable)
+  publish('2:1')
+  reader.refresh()
+  assert(reader.ready)
+  for(const values of [[45,90],[],[8]]) assert(!(await reader.send(values)))
+  grant('controls','3')
+  reader.refresh()
+  assert(reader.ready)
+  assert(!reader.controlsAvailable,'fresh off grant cannot authorize old frame')
+  publish('3:1')
+  reader.refresh()
+  assert(reader.controlsAvailable)
+  release()
+  assert(!(await delayed),'verification from prior epoch cannot submit')
+  assert(!fs.existsSync(f.slot))
+  f.ops.verifyIdentity=async s=>launch.verifyLease(s)
+  assert(await reader.send([45,90]))
+  grant('observe','4')
+  reader.refresh()
+  f.result('rejected','3:1')
+  publish('4:1')
+  reader.refresh()
+  assert(!reader.pending)
+  assert(reader.ready)
+  assert(!reader.controlsAvailable)
+  grant('controls','5')
+  publish('5:1')
+  reader.refresh()
+  assert.equal(reader.selection,f.selection)
+  assert(reader.controlsAvailable)
+  assert(await reader.send([]))
+  f.result('rejected','5:1')
+  reader.refresh()
+  assert(await reader.send([8]))
+})
+
+test('grant freshness, monotonic epoch, mode consistency and frame regression fail closed',async t=>{
+  const f=leasedFixture(t)
+  const s=f.selection
+  const body=(counter,mode,epoch)=>[s.boot,s.challenge,token,counter,mode,epoch].join(' ')
+  s.sentAt=new Map([[1,performance.now()]])
+  s.counter=1
+  f.put('selection',body(1,'observe','2'))
+  launch.verifyLease(s)
+  assert.equal(s.ackedCounter,1)
+  assert.equal(s.controls,false)
+  assert.equal(s.capabilityEpoch,'2')
+  for(const invalid of [
+    body(0,'controls','3'),body(2,'controls','3'),body(1,'controls','1'),
+    body(1,'controls','2'),body(1,'controls','03'),body(1,'unknown','3'),
+    body(1,'controls','3')+' extra'
+  ]) {
+    f.put('selection',invalid)
+    assert.throws(()=>launch.verifyLease(s))
+    assert.equal(s.controls,false)
+    assert.equal(s.capabilityEpoch,'2')
+  }
+  f.put('selection',body(1,'controls','4'))
+  launch.verifyLease(s)
+  assert.equal(s.controls,true)
+  const frame=fixture(Date.now()-10)
+  const publish=gen=>{
+    frame[7]=gen; frame[1]++
+    f.put('arrangement.json',JSON.stringify(frame))
+  }
+  publish('4:1')
+  const reader=f.makeReader(null)
+  reader.resume()
+  assert(reader.controlsAvailable)
+  publish('3:99')
+  reader.refresh()
+  assert(!reader.ready)
+  publish('4:2')
+  reader.refresh()
+  assert(reader.controlsAvailable)
+  s.ackAt=performance.now()-1001
+  reader.refresh()
+  assert(!reader.controlsAvailable)
+  assert(!(await reader.send([])))
+})
+
+test('valid grant change during rendering repaints the same frame and keeps observation through recovery',async t=>{
+  const f=leasedFixture(t)
+  const frame=fixture(Date.now()-20)
+  const grant=(mode,epoch)=>f.put('selection',
+    [f.selection.boot,f.selection.challenge,token,f.selection.ackedCounter,mode,epoch].join(' '))
+  const publish=gen=>{
+    frame[7]=gen; frame[1]++
+    f.put('arrangement.json',JSON.stringify(frame))
+  }
+  let duringRender=()=>grant('observe','2')
+  const painted=[]
+  const reader=f.makeReader(null,value=>{
+    painted.push(value ? [value[7],reader.controlsAvailable] : null)
+    if (duringRender) {
+      const change=duringRender
+      duringRender=null
+      change()
+    }
+  })
+  publish('1:1')
+  reader.resume()
+  assert.deepEqual(painted,[['1:1',true],['1:1',false]])
+  assert(reader.ready)
+  assert.equal(reader.lastError,null)
+  const deadline=reader.deadline
+  reader.refresh()
+  assert.equal(reader.deadline,deadline,'duplicate frame does not extend its freshness')
+  assert.deepEqual(painted.at(-1),['1:1',false])
+  assert(!(await reader.send([45,90])))
+  publish('2:1')
+  reader.refresh()
+  assert.deepEqual(painted.at(-1),['2:1',false])
+  // A fresh frame can precede its matching grant. Repaint on the late grant.
+  duringRender=()=>grant('controls','3')
+  publish('3:1')
+  reader.refresh()
+  assert.deepEqual(painted.slice(-2),[['3:1',false],['3:1',true]])
+  assert.equal(reader.selection,f.selection)
+  assert(!painted.includes(null))
+  assert(await reader.send([]))
+  f.result('rejected','3:1')
+  reader.refresh()
+  duringRender=()=>{f.selection.ackAt=performance.now()-1001}
+  reader.refresh()
+  assert.equal(painted.at(-1),null)
+  assert(!reader.ready)
+  assert(!(await reader.send([])))
 })
