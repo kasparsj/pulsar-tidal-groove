@@ -13,6 +13,7 @@
     "NOTICE.md",
     "README.md",
     "lib/main.js",
+    "menus/tidal-groove.json",
     "docs/installation.md",
     "docs/boot-integration.md",
     "docs/arrangement.md",

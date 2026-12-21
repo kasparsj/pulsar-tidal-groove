@@ -1,0 +1,18 @@
+{
+  "menu": [{
+    "label": "Packages",
+    "submenu": [{
+      "label": "Tidal Groove",
+      "submenu": [
+        {"label": "Show Panel", "command": "pulsar-tidal-groove:show"},
+        {"label": "Hide Panel", "command": "pulsar-tidal-groove:hide"},
+        {"label": "Toggle Panel", "command": "pulsar-tidal-groove:toggle"},
+        {"label": "Toggle Arrangement Detail", "command": "pulsar-tidal-groove:toggle-arrangement-detail"},
+        {"type": "separator"},
+        {"label": "Connect", "command": "pulsar-tidal-groove:connect"},
+        {"label": "Disconnect", "command": "pulsar-tidal-groove:disconnect"},
+        {"label": "Diagnostics", "command": "pulsar-tidal-groove:diagnostics"}
+      ]
+    }]
+  }]
+}
