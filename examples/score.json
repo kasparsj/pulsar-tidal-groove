@@ -1,0 +1,10 @@
+{
+  "title": "Synthetic pulse",
+  "length": 13,
+  "loop": [3, 5],
+  "xy": [45, 90],
+  "lanes": [
+    {"name": "Low", "windows": [[0, 3], [3, 8], [8, 13]]},
+    {"name": "High", "windows": [[2, 3], [3, 8], [8, 11]]}
+  ]
+}

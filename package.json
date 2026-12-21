@@ -1,0 +1,35 @@
+{
+  "name": "pulsar-tidal-groove",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "description": "Score-aware arrangement and performance controls for a prepared Tidal session",
+  "license": "GPL-3.0-only",
+  "main": "./lib/main",
+  "engines": {
+    "atom": ">=1.60.0"
+  },
+  "files": [
+    "LICENSE",
+    "NOTICE.md",
+    "README.md",
+    "lib/main.js",
+    "docs/installation.md",
+    "docs/boot-integration.md",
+    "docs/arrangement.md",
+    "docs/provenance.md",
+    "examples/score.json",
+    "lib/association.js",
+    "lib/launch.js",
+    "lib/arrangement-reader.js",
+    "lib/arrangement-panel.js",
+    "styles/arrangement.less"
+  ],
+  "configSchema": {
+    "autoConnect": {
+      "type": "boolean",
+      "default": false,
+      "title": "Automatically connect to prepared Tidal sessions",
+      "description": "Passively discover a composition-owned publisher in an existing compatible interpreter."
+    }
+  }
+}
