@@ -490,3 +490,20 @@ test('valid grant change during rendering repaints the same frame and keeps obse
   assert(!reader.ready)
   assert(!(await reader.send([])))
 })
+
+test('native lanes have no score position and can play after their authored window',()=>{
+  const f=fixture(undefined,null)
+  f[2]=18
+  f[5][0][4]=[2,2,false]
+  f[5][1].splice(2,4,[],[0,.25],[-1,-1,false],'native')
+  assert.match(parse(f).score.lanes[1].label,/Native/)
+  f[5][1][3]=[]
+  assert.match(parse(f).score.lanes[1].label,/Native/)
+  f[5][1][2]=[0.5]
+  assert.throws(()=>parse(f))
+  f[5][1][2]=[]
+  f[5][1][4]=[-1,-1,true]
+  assert.throws(()=>parse(f))
+  f[5][1][4]=[2,2,false]
+  assert.throws(()=>parse(f))
+})
