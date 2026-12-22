@@ -1,8 +1,8 @@
 # Publisher prerequisites
 
-Live operation requires an explicitly prepared tidalcycles 4.3.0 default interpreter running GHCi 9.6.7 and a compatible composition-owned publisher. Groove observes the renderer's GHCi child or a verified configured supervisor with exactly one immediate interactive child. It never evaluates interpreter input.
+Live operation requires an explicitly prepared tidalcycles 4.3.0 default interpreter running GHCi 9.6.7 and a compatible boot-owned publisher. Groove observes the renderer's GHCi child or a verified configured supervisor with exactly one immediate interactive child. It never evaluates interpreter input.
 
-The composition owns the stream, its installed-score tracker and publisher lifetime. Capture the stream together with the tracker before registering the publisher, and register it once after the composition definitions. A registration targets that stream for its lifetime. Rebinding the interpreter variable does not change the registered stream. Explicitly stop the old publisher and register the intended new stream to change ownership.
+Boot creates the stream and registers one publisher through `ScoreRuntime.ghci` before any score opens. Each composition supplies its own arrangement frames. Opening another score after hush reuses the publisher. A registration targets that stream for its lifetime. Rebinding the interpreter variable does not change the registered stream. Explicitly stop the old publisher and register the intended new stream to change ownership.
 
 Supported loaded Tidal and tidal-core unit pairs are:
 

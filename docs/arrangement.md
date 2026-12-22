@@ -17,7 +17,7 @@ The composition owns the provider and verifies authored file identity before ret
 
 ## Local publisher protocol
 
-A private composition-owned publisher prepares `~/.pulsar-tidal-groove/<PID>/`. The `boot` file contains four space-separated words `<bootNonce> <tidalUnit> <tidalCoreUnit> link-v1`. Groove checks the existing interpreter process chain and exact loaded unit IDs. The remaining slots reside in the boot-specific directory `~/.pulsar-tidal-groove/<PID>/<bootNonce>/`.
+A private boot-owned publisher prepares `~/.pulsar-tidal-groove/<PID>/`. The `boot` file contains four space-separated words `<bootNonce> <tidalUnit> <tidalCoreUnit> link-v1`. Groove checks the existing interpreter process chain and exact loaded unit IDs. The remaining slots reside in the boot-specific directory `~/.pulsar-tidal-groove/<PID>/<bootNonce>/`.
 
 - `claim` contains an exclusive fresh challenge (32 lowercase hexadecimal characters).
 - `selection` contains six space-separated words `<bootNonce> <challenge> <sessionToken> <heartbeatCounter> <controls|observe> <capabilityEpoch>`.
@@ -31,7 +31,7 @@ The publisher writes `arrangement.json` atomically as a version-1 JSON array lim
 3. Absolute transport cycle.
 4. MIDI control values (integers 0–127, beginning with X and Y).
 5. XY-active boolean.
-6. Ordered lane rows `[[number, windows, written, performed, anchor, status], ...]`. Lane numbers start at 1. Windows are `[[start, end, band], ...]`. Written and performed are arrays of onset fractions in [0, 1). The anchor tuple is `[scheduledIndex, effectiveIndex, held]`, where the indices are zero-based, -1 means absent and held is a boolean. Status is `"score"`, `"off"` or `"override"`.
+6. Ordered lane rows `[[number, windows, written, performed, anchor, status], ...]`. Lane numbers start at 1. Windows are `[[start, end, band], ...]`. Written and performed are arrays of onset fractions in [0, 1). The anchor tuple is `[scheduledIndex, effectiveIndex, held]`, where the indices are zero-based, -1 means absent and held is a boolean. Status is `"score"`, `"off"`, `"override"` or `"native"`. A native lane has anchor `[-1,-1,false]` and can play outside its written windows. Native silence retains ownership until the instrument explicitly rejoins.
 7. Named MIDI XY anchors `[[name, x, y], ...]`.
 8. Lease capability epoch and score generation as a decimal string `"epoch:serial"`.
 9. Scheduled runs per lane `[[[start, end, anchorIndex], ...], ...]`, covering each written window with exclusive end boundaries.
