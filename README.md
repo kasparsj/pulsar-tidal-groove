@@ -1,6 +1,6 @@
 # Pulsar Tidal Groove
 
-Groove is a standalone arrangement and performance package for Pulsar. It observes a prepared TidalCycles session through a composition-owned publisher.
+Groove is a standalone arrangement and performance package for Pulsar. It observes a prepared TidalCycles session through a boot-owned publisher.
 
 The panel displays the full written arrangement, current loop or transport phase, live written and performed onset positions, source references where a trusted local provider is registered, and score-aware XY, reset and seek controls.
 
