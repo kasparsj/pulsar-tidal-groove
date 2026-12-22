@@ -49,6 +49,8 @@ spec('Machine in the installed TidalCycles package', async workspace => {
       }
     }
     await waitFor(()=>out.includes('tidal>'),25000)
+    send('import qualified Control.Concurrent as CC')
+    send('import qualified Data.Map.Strict as M')
     send('m <- CC.readMVar (sPMapMV tidal)')
     send('putStrLn ("BOOT_TRACKS:" ++ show (M.keys m))')
     await waitFor(()=>out.includes('BOOT_TRACKS:[]'))
@@ -84,8 +86,8 @@ spec('Machine in the installed TidalCycles package', async workspace => {
     const rows=editor.getText().split('\n')
     const instrumentRow=rows.findIndex(line=>line.trim()==='instrument 2')
     const sectionRow=rows.findIndex(line=>line.trim()==='section "Call"')
-    assert.equal(rows[instrumentRow-1],'within machineMovement $')
-    assert.equal(rows[sectionRow-1],'within machineMovement $')
+    assert.equal(rows[instrumentRow-1],'inMovement machineMovement $')
+    assert.equal(rows[sectionRow-1],'inMovement machineMovement $')
     evalRow(editor,instrumentRow)
     send('putStrLn "instrument-paragraph-complete"')
     await waitFor(()=>out.includes('instrument-paragraph-complete'))
